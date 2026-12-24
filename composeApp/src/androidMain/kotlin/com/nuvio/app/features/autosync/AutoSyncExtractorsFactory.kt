@@ -161,9 +161,12 @@ private class ObservingTextTrackOutput(
         val startMs = startUs / 1_000L
         val endMs = if (endUs == C.TIME_UNSET || endUs <= startUs) startMs + 5_000L else max(startMs + 1, endUs / 1_000L)
         val currentFormat = format
+        // Transcoded tracks report Media3 cues as the sample type and keep the real one in codecs.
+        val isPgs = currentFormat?.sampleMimeType == MimeTypes.APPLICATION_PGS ||
+            currentFormat?.codecs == MimeTypes.APPLICATION_PGS
         EmbeddedSubtitleCueStore.record(
             sourceKey = sourceKey,
-            trackKey = "media3:$trackId",
+            trackKey = "media3:$trackId" + if (isPgs) "#pgs" else "",
             language = currentFormat?.language,
             label = currentFormat?.label,
             selectionFlags = currentFormat?.selectionFlags ?: 0,

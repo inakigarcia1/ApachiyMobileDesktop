@@ -2314,7 +2314,7 @@ internal object AutomaticSubtitleSync {
             }
         }
 
-        return AutoSyncTimelineRetimer.retime(
+        val matched = AutoSyncTimelineRetimer.retime(
             reference = track.cues,
             target = target,
             coarseScale = 1.0,
@@ -2331,6 +2331,12 @@ internal object AutomaticSubtitleSync {
             timingObserver = timingObserver,
             bitmapCueIndex = false,
         )
+        // PGS cue indexes ("#p0", "#p1", "#pgs") mix display and clear events, so they keep the matcher's timing.
+        return if (matched != null && matched.confident && '#' !in track.key) {
+            AutoSyncStepOffsets.apply(matched, track.cues.map { it.startTimeMs })
+        } else {
+            matched
+        }
     }
 
     private fun stableHeaderIdentity(

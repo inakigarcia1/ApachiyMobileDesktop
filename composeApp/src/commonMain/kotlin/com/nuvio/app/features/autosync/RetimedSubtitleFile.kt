@@ -1,7 +1,6 @@
 package com.nuvio.app.features.autosync
 
 import com.nuvio.app.features.player.SubtitleSyncCue
-import kotlin.math.roundToLong
 
 internal fun renderRetimedSrt(
     original: List<SubtitleSyncCue>,
@@ -41,14 +40,11 @@ internal fun retimedBounds(
         }
     }
     return original.map { cue ->
-        val start = affine(cue.startTimeMs, timeline).coerceAtLeast(0L)
-        val end = affine(cue.endTimeMs, timeline).coerceAtLeast(start + 1L)
+        val start = timeline.retimedTimeMs(cue.startTimeMs).coerceAtLeast(0L)
+        val end = timeline.retimedTimeMs(cue.endTimeMs).coerceAtLeast(start + 1L)
         start to end
     }
 }
-
-private fun affine(timeMs: Long, timeline: AutoSyncTimelineRetimeResult): Long =
-    (timeMs * timeline.alignmentScale + timeline.alignmentInterceptMs).roundToLong()
 
 internal fun formatSrtTime(timeMs: Long): String {
     val clamped = timeMs.coerceAtLeast(0L)

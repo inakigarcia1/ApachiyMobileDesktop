@@ -14,7 +14,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.roundToLong
 
 private const val TAG = "NuvioAutoSyncSidecar"
 private const val SIDECAR_WAIT_MS = 15_000L
@@ -285,10 +284,7 @@ private fun retimeSidecarTimedCues(
         }
 
         affineFallback++
-        return (
-            originalMs.toDouble() * timeline.alignmentScale +
-                timeline.alignmentInterceptMs
-            ).roundToLong().coerceAtLeast(0L)
+        return timeline.retimedTimeMs(originalMs).coerceAtLeast(0L)
     }
 
     val out = ArrayList<CuesWithTiming>(source.size)

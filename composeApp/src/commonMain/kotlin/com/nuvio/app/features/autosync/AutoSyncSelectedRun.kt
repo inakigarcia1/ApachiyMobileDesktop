@@ -10,9 +10,7 @@ internal object AutoSyncSelectedRun {
         references: List<EmbeddedTextTrack>,
         target: List<SubtitleSyncCue>,
     ): AutoSyncTimelineRetimeResult? {
-        if (target.size < 4) {
-            return null
-        }
+        if (target.size < 4) return null
         val usable = if (references.any { it.codec != EmbeddedTextCodec.Pgs }) {
             references.filter { it.codec != EmbeddedTextCodec.Pgs }
         } else {
@@ -24,8 +22,7 @@ internal object AutoSyncSelectedRun {
         val forced = usable.filter { track ->
             !hasEmbeddedSpanishTextTrack(listOf(track)) && isFullDialogue(track) && track.forced
         }
-        val chosen = firstConfident(primary, target) ?: firstConfident(forced, target)
-        return chosen
+        return firstConfident(primary, target) ?: firstConfident(forced, target)
     }
 
     private fun firstConfident(
@@ -61,7 +58,7 @@ internal object AutoSyncSelectedRun {
             } else {
                 null
             }
-            val result = AutoSyncTimelineRetimer.retime(
+            val matched = AutoSyncTimelineRetimer.retime(
                 reference = reference,
                 target = target,
                 coarseScale = 1.0,
@@ -75,6 +72,12 @@ internal object AutoSyncSelectedRun {
                 precomputedDelayOnlyEvidence = evidence,
                 allowPrecomputedDelayFastPath = delayHint != null,
             )
+            // PGS starts are display events, not line starts, so they keep the matcher's timing.
+            val result = if (matched != null && matched.confident && track.codec != EmbeddedTextCodec.Pgs) {
+                AutoSyncStepOffsets.apply(matched, track.cues.map { it.startMs })
+            } else {
+                matched
+            }
             if (result == null || !result.confident) continue
             if (track.codec != EmbeddedTextCodec.Pgs && !landsOnReference(track, result)) continue
             val current = best
@@ -88,10 +91,10 @@ internal object AutoSyncSelectedRun {
 
     /**
      * Final check on the retimed output: its line starts must land on the reference in every sixth
-     * of the episode. Catches a constant delay forced onto a file whose offset steps at act breaks
-     * (worst window 0.05-0.24) and a file cut for another edit (mean ~0.72); correct retimes measured
-     * worst >= 0.72, mean >= 0.80 on The Mentalist S2E10-12. Text references only: PGS starts are
-     * display events, not line starts.
+     * of the episode. Lines keep their own timing (see [AutoSyncStepOffsets]), so a translator who
+     * split lines differently misses some starts even when in sync: good files on The Mentalist
+     * measured mean 0.56-0.76, files cut for another edit 0.39-0.54. Text references only: PGS
+     * starts are display events, not line starts.
      */
     private fun landsOnReference(track: EmbeddedTextTrack, result: AutoSyncTimelineRetimeResult): Boolean {
         val rates = AutoSyncOnsetAgreement.windowHitRates(
@@ -102,8 +105,8 @@ internal object AutoSyncSelectedRun {
         return rates.min() >= VERIFY_MIN_WINDOW_HIT_RATE && rates.average() >= VERIFY_MEAN_HIT_RATE
     }
 
-    private const val VERIFY_MIN_WINDOW_HIT_RATE = 0.60
-    private const val VERIFY_MEAN_HIT_RATE = 0.75
+    private const val VERIFY_MIN_WINDOW_HIT_RATE = 0.45
+    private const val VERIFY_MEAN_HIT_RATE = 0.55
 
     /** Name-based half of Android's isSdhReferenceTrack; the index carries no role flags. */
     private fun isSdh(track: EmbeddedTextTrack): Boolean {
